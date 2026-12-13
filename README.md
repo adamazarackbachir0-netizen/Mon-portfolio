@@ -35,4 +35,10 @@ php artisan test
 
 ## Déploiement
 
-Le site est destiné à être publié depuis un dépôt GitHub public. Les paramètres propres à l'hébergement, notamment `APP_KEY`, `APP_DEBUG=false`, la connexion MySQL et les identifiants SMTP, doivent rester configurés dans l'environnement privé de l'hébergeur et ne jamais être ajoutés au dépôt.
+Le workflow `.github/workflows/deploy.yml` construit l'application et la déploie sur Alwaysdata à chaque push vers `main`. Il utilise PHP 8.3 et Node.js 22 pour construire les dépendances et les fichiers Vite, puis transfère l'application en SSH.
+
+Dans Alwaysdata, le site doit utiliser PHP 8.3 et le répertoire racine `/home/adamazarackbachir/www/Mon-portfolio/public`. Le premier déploiement crée un `.env` privé, génère `APP_KEY`, initialise la base SQLite et ajoute les données du portfolio. Les déploiements suivants exécutent uniquement les migrations; ils ne réinitialisent pas les données.
+
+Pour autoriser le workflow, ajouter dans GitHub > Settings > Secrets and variables > Actions le secret `ALWAYSDATA_SSH_KEY`, avec la clé privée correspondant à la clé publique installée dans Alwaysdata. Ne jamais publier cette clé privée ni le fichier `.env`.
+
+Les nouveaux changements sont publiés en les poussant sur la branche `main`. L'envoi du formulaire de contact restera désactivé jusqu'à la configuration privée de `CONTACT_EMAIL` et des paramètres SMTP dans le `.env` du serveur; les valeurs locales ne sont pas déployées.

@@ -1,0 +1,131 @@
+name: Deploy portfolio
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alwaysdata-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      SSH_HOST: ssh-adamazarackbachir.alwaysdata.net
+      SSH_USER: adamazarackbachir
+      PROJECT_PATH: /home/adamazarackbachir/www/Mon-portfolio
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: composer:v2
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies and build assets
+        run: |
+          composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Configure SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.ALWAYSDATA_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$SSH_PRIVATE_KEY" ]]; then
+            echo "::error::Add the ALWAYSDATA_SSH_KEY repository secret before deploying."
+            exit 1
+          fi
+
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$HOME/.ssh/deploy_key"
+          chmod 600 "$HOME/.ssh/deploy_key"
+
+          ssh-keyscan -p 22 -t ed25519 "$SSH_HOST" > "$HOME/.ssh/known_hosts"
+          fingerprint="$(ssh-keygen -lf "$HOME/.ssh/known_hosts" -E sha256 | awk '{print $2}')"
+          if [[ "$fingerprint" != "SHA256:5i/vJYokzNsnXAeHkwzEm+3kxPQWwsRzwXFPQ7oOvNI" ]]; then
+            echo "::error::The Alwaysdata SSH host key fingerprint changed."
+            exit 1
+          fi
+
+      - name: Package application
+        run: |
+          tar -czf "$RUNNER_TEMP/portfolio.tar.gz" \
+            --exclude=.git \
+            --exclude=.env \
+            --exclude=node_modules \
+            --exclude='database/*.sqlite' \
+            --exclude=storage \
+            --exclude='bootstrap/cache/*.php' \
+            --exclude=public/hot \
+            .
+
+      - name: Deploy over SSH
+        run: |
+          set -euo pipefail
+          ssh -i "$HOME/.ssh/deploy_key" \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+            -p 22 "$SSH_USER@$SSH_HOST" "mkdir -p '$PROJECT_PATH'"
+
+          scp -i "$HOME/.ssh/deploy_key" \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+            -P 22 "$RUNNER_TEMP/portfolio.tar.gz" \
+            "$SSH_USER@$SSH_HOST:$PROJECT_PATH/.deploy.tar.gz"
+
+          ssh -i "$HOME/.ssh/deploy_key" \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+            -p 22 "$SSH_USER@$SSH_HOST" "bash -s -- '$PROJECT_PATH'" <<'REMOTE'
+          set -euo pipefail
+          project_path="$1"
+          cd "$project_path"
+          tar -xzf .deploy.tar.gz
+          rm .deploy.tar.gz
+
+          if [ ! -f .env ]; then
+            cp .env.example .env
+            sed -i 's/^APP_ENV=.*/APP_ENV=production/' .env
+            sed -i 's/^APP_DEBUG=.*/APP_DEBUG=false/' .env
+            sed -i 's|^APP_URL=.*|APP_URL=https://adamazarackbachir.alwaysdata.net|' .env
+          fi
+
+          if ! grep -Eq '^APP_KEY=base64:.+' .env; then
+            php artisan key:generate --force
+          fi
+
+          mkdir -p database storage/app/private storage/app/public \
+            storage/framework/cache/data storage/framework/sessions \
+            storage/framework/testing storage/framework/views storage/logs \
+            bootstrap/cache
+          touch database/database.sqlite
+          chmod 600 .env
+          chmod -R u+rwX storage bootstrap/cache
+
+          php artisan config:clear
+          php artisan migrate --force
+          if [ ! -f .portfolio-seeded ]; then
+            php artisan db:seed --class=PortfolioSeeder --force
+            touch .portfolio-seeded
+          fi
+          php artisan optimize:clear
+          php artisan config:cache
+          REMOTE
