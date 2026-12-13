@@ -75,6 +75,8 @@ jobs:
             .
 
       - name: Deploy over SSH
+        env:
+          PORTFOLIO_ADMIN_PASSWORD: ${{ secrets.PORTFOLIO_ADMIN_PASSWORD }}
         run: |
           set -euo pipefail
           ssh -i "$HOME/.ssh/deploy_key" \
@@ -126,6 +128,33 @@ jobs:
             php artisan db:seed --class=PortfolioSeeder --force
             touch .portfolio-seeded
           fi
-          php artisan optimize:clear
-          php artisan config:cache
           REMOTE
+
+          if [[ -n "$PORTFOLIO_ADMIN_PASSWORD" ]]; then
+            if (( ${#PORTFOLIO_ADMIN_PASSWORD} < 12 )); then
+              echo "::error::PORTFOLIO_ADMIN_PASSWORD must contain at least 12 characters."
+              exit 1
+            fi
+
+            admin_password_hash="$(printf '%s' "$PORTFOLIO_ADMIN_PASSWORD" | php -r '$password = stream_get_contents(STDIN); echo password_hash($password, PASSWORD_BCRYPT, ["cost" => 12]);')"
+            if [[ -z "$admin_password_hash" ]]; then
+              echo "::error::Could not hash the admin password."
+              exit 1
+            fi
+
+            printf '%s' "$admin_password_hash" | ssh -i "$HOME/.ssh/deploy_key" \
+              -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+              -p 22 "$SSH_USER@$SSH_HOST" \
+              "cd '$PROJECT_PATH' && php artisan portfolio:sync-admin"
+          else
+            echo "::warning::Set PORTFOLIO_ADMIN_PASSWORD in GitHub Actions secrets to enable /admin."
+          fi
+
+          ssh -i "$HOME/.ssh/deploy_key" \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+            -p 22 "$SSH_USER@$SSH_HOST" \
+            "cd '$PROJECT_PATH' && php artisan optimize:clear && php artisan config:cache"

@@ -6,6 +6,7 @@ use App\Mail\ContactMessageMail;
 use App\Models\Experience;
 use App\Models\Message;
 use App\Models\Parcours;
+use App\Models\PortfolioSettings;
 use App\Models\Projet;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,8 +21,9 @@ class PortfolioController extends Controller
         $parcours = Parcours::orderBy('ordre')->get();
         $experiences = Experience::orderByDesc('id')->get();
         $projets = Projet::latest()->get();
+        $settings = PortfolioSettings::query()->firstOrFail();
 
-        return view('portfolio', compact('parcours', 'experiences', 'projets'));
+        return view('portfolio', compact('parcours', 'experiences', 'projets', 'settings'));
     }
 
     public function sendMessage(Request $request): RedirectResponse
@@ -33,7 +35,7 @@ class PortfolioController extends Controller
             'contenu' => ['required', 'string', 'max:5000'],
         ]);
 
-        $recipient = config('contact.recipient');
+        $recipient = PortfolioSettings::query()->value('contact_email');
         if (!is_string($recipient) || filter_var($recipient, FILTER_VALIDATE_EMAIL) === false) {
             return redirect()->to(route('portfolio').'#contact')
                 ->withInput()

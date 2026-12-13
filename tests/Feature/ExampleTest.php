@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Mail\ContactMessageMail;
 use App\Models\Experience;
 use App\Models\Parcours;
+use App\Models\PortfolioSettings;
 use App\Models\Projet;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
@@ -99,7 +100,7 @@ class ExampleTest extends TestCase
     public function test_contact_form_emails_and_saves_a_valid_message(): void
     {
         Mail::fake();
-        config()->set('contact.recipient', 'adam@example.com');
+        PortfolioSettings::query()->firstOrFail()->update(['contact_email' => 'adam@example.com']);
         config()->set('mail.default', 'smtp');
 
         $this->post('/contact', [
@@ -121,7 +122,7 @@ class ExampleTest extends TestCase
     public function test_contact_form_does_not_claim_success_when_email_is_unconfigured(): void
     {
         Mail::fake();
-        config()->set('contact.recipient', '');
+        PortfolioSettings::query()->firstOrFail()->update(['contact_email' => null]);
         config()->set('mail.default', 'log');
 
         $this->post('/contact', [
@@ -137,7 +138,7 @@ class ExampleTest extends TestCase
 
     public function test_contact_form_reports_smtp_failure_without_saving_a_message(): void
     {
-        config()->set('contact.recipient', 'adam@example.com');
+        PortfolioSettings::query()->firstOrFail()->update(['contact_email' => 'adam@example.com']);
         config()->set('mail.default', 'smtp');
         Mail::shouldReceive('to')
             ->once()
@@ -157,8 +158,10 @@ class ExampleTest extends TestCase
 
     public function test_contact_links_use_the_configured_phone_numbers(): void
     {
-        config()->set('contact.whatsapp', '+1 (555) 123-4567');
-        config()->set('contact.phone', '+1 (555) 765-4321');
+        PortfolioSettings::query()->firstOrFail()->update([
+            'contact_whatsapp' => '+1 (555) 123-4567',
+            'contact_phone' => '+1 (555) 765-4321',
+        ]);
 
         $this->get('/')
             ->assertOk()

@@ -22,7 +22,7 @@
             </button>
             <nav class="nav-links" id="primaryNavigation" aria-label="Navigation principale">
                 <a class="nav-home" href="#accueil" aria-current="page">Accueil</a>
-                <a href="#apropos">À propos</a>
+                <a href="#apropos">Qui suis-je ?</a>
                 <a href="#parcours">Parcours</a>
                 <a href="#experiences">Expériences</a>
                 <a href="#projets">Projets</a>
@@ -78,13 +78,13 @@
         <section class="section-space" id="apropos">
             <div class="container-portfolio">
                 <div class="section-heading-wrap">
-                    <p class="section-kicker"><span>01</span> À propos</p>
+                    <p class="section-kicker"><span>01</span> Qui suis-je ?</p>
                     <h2>Comprendre. Concevoir.<br><span>Donner vie aux idées.</span></h2>
                 </div>
                 <div class="profile-layout">
                     <div class="profile-intro">
-                        <p class="profile-lead">Je suis étudiant en deuxième année de DUT Génie Informatique à l’EST d’Essaouira.</p>
-                        <p>Mon parcours m’a permis de découvrir le développement web, la programmation, les bases de données et les réseaux. J’apprécie le travail d’équipe et l’apprentissage par la pratique.</p>
+                        <p class="profile-lead">{{ $settings->about_intro }}</p>
+                        <p>{{ $settings->about_body }}</p>
                     </div>
                     <div class="profile-cards">
                         <div class="info-card"><span class="info-icon" aria-hidden="true">⌘</span><div><small>Formation</small><strong>Génie informatique</strong></div><span class="info-arrow" aria-hidden="true">↗</span></div>
@@ -215,8 +215,8 @@
 
         <section class="section-space section-contact" id="contact">
             @php
-                $whatsappNumber = preg_replace('/\D+/', '', (string) config('contact.whatsapp'));
-                $phoneNumber = preg_replace('/\D+/', '', (string) config('contact.phone'));
+                $whatsappNumber = preg_replace('/\D+/', '', (string) $settings->contact_whatsapp);
+                $phoneNumber = preg_replace('/\D+/', '', (string) $settings->contact_phone);
             @endphp
             <div class="container-portfolio contact-layout">
                 <div class="contact-copy">
@@ -224,8 +224,13 @@
                     <h2>Une idée en tête ?<br><span>Parlons-en.</span></h2>
                     <p>Une question, une idée ou une opportunité ? Envoyez-moi un message, je serai ravi d’échanger.</p>
                     <p class="contact-note"><span class="status-dot"></span> Formulaire de contact disponible ci-contre</p>
-                    @if ($whatsappNumber || $phoneNumber)
+                    @if ($settings->contact_email || $whatsappNumber || $phoneNumber)
                         <div class="contact-actions" aria-label="Me contacter directement">
+                            @if ($settings->contact_email)
+                                <a class="contact-channel" href="mailto:{{ $settings->contact_email }}">
+                                    <i class="fa-solid fa-envelope" aria-hidden="true"></i> E-mail
+                                </a>
+                            @endif
                             @if ($whatsappNumber)
                                 <a class="contact-channel" href="https://wa.me/{{ $whatsappNumber }}" target="_blank" rel="noopener noreferrer">
                                     <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> WhatsApp
@@ -263,6 +268,7 @@
     <footer class="portfolio-footer">
         <div class="container-portfolio footer-layout">
             <p>Portfolio personnel · {{ date('Y') }}</p>
+            <a href="{{ route('admin.login') }}">Administration</a>
         </div>
     </footer>
     <script>

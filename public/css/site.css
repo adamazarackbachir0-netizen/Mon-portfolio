@@ -237,8 +237,10 @@ body.single-page-mode.is-home .portfolio-footer { display: none; }
 .empty-state { color: var(--muted); }
 .section-projects .empty-state { color: #aab8ad; }
 .portfolio-footer { padding: 22px 0; color: #86958a; background: #080f0d; }
-.footer-layout { display: flex; align-items: center; justify-content: center; }
+.footer-layout { display: flex; align-items: center; justify-content: center; gap: 16px; }
 .portfolio-footer p { margin: 0; font-size: 9px; text-align: center; }
+.portfolio-footer a { color: #86958a; font-size: 9px; }
+.portfolio-footer a:hover { color: #9ce8a5; }
 
 @media (max-width: 900px) {
     .nav-links { gap: 13px; }
